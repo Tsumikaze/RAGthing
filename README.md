@@ -1,6 +1,6 @@
 # local RAG system
 
-> Work in progress. A fully local Retrieval-Augmented Generation (RAG) stack built from scratch to learn how production LLM systems fit together.
+> Work in progress. Local RAG stack built for practice.
 
 ## Architecture
 
@@ -31,7 +31,7 @@
 
 ## Quick start
 
-Requirements: Docker Desktop (WSL2), about 16 GB RAM for Docker, about 15 GB disk.
+Requirements: Docker Desktop (WSL2), about 8 GB RAM for Docker, about 15 GB disk.
 
 ```powershell
 copy .env.example .env      # then replace every "change-me"
@@ -44,7 +44,7 @@ Then open http://localhost:3000 and create the first (admin) account.
 ## Roadmap
 
 - [x] Phase 0: tooling (Docker, Git, Python)
-- [ ] Phase 1: chat stack running locally
+- [x] Phase 1: chat stack running locally
 - [ ] Phase 2: try Open WebUI's built-in document RAG
 - [ ] Phase 3: own RAG pipeline in Python (ingest → chunk → embed → pgvector → retrieve → answer with sources)
 - [ ] Phase 4: evaluation set + experiments (chunk size, hybrid search, reranking)

@@ -1,0 +1,20 @@
+# LiteLLM maps friendly model names to real backends.
+# Your code always talks to "local-chat" / "local-embed". Swapping the backend
+# (Ollama -> vLLM -> OpenAI -> Claude) only changes this file, not your code.
+#
+# Keep the Ollama model names in sync with CHAT_MODEL / EMBED_MODEL in .env
+# (those control what gets downloaded).
+
+model_list:
+  - model_name: local-chat
+    litellm_params:
+      model: ollama_chat/qwen2.5:3b
+      api_base: http://ollama:11434
+
+  - model_name: local-embed
+    litellm_params:
+      model: ollama/nomic-embed-text
+      api_base: http://ollama:11434
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY

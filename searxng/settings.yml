@@ -1,0 +1,12 @@
+# Minimal SearXNG config: start from defaults, change only what we need.
+# The secret key comes from the SEARXNG_SECRET env var (see .env).
+use_default_settings: true
+
+server:
+  limiter: false      # no rate limiter needed for local use
+  image_proxy: false
+
+search:
+  formats:
+    - html
+    - json            # Open WebUI requests JSON; without this you get 403 errors

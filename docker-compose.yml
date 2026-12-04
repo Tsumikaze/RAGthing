@@ -1,0 +1,145 @@
+# Local RAG stack
+#
+#   ollama      -> runs the LLM + embedding model on the CPU
+#   litellm     -> OpenAI-compatible gateway in front of Ollama (one API for everything)
+#   db          -> Postgres + pgvector: LiteLLM's admin data AND our vector store
+#   searxng     -> private meta search engine (web search for Open WebUI)
+#   open-webui  -> chat frontend
+#
+# Secrets live in .env (copy .env.example -> .env). Never commit .env.
+
+services:
+  # 1. Database: Postgres with the pgvector extension
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: rag-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: litellm
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "5432:5432"   # exposed so your Python code on Windows can reach it
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro   # creates the "rag" database on first start
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d litellm"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - llm-net
+
+  # 2. Model server: Ollama (CPU)
+  #    Replaces vLLM from the original stack: the vLLM CPU image targets AVX-512
+  #    server CPUs, an i7-12700K only has AVX2.
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    restart: unless-stopped
+    volumes:
+      - ollama-models:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - llm-net
+
+  # 2b. One-shot job: downloads the models into the ollama volume, then exits
+  ollama-pull:
+    image: ollama/ollama:latest
+    container_name: ollama-pull
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["sh", "-c", "ollama pull ${CHAT_MODEL} && ollama pull ${EMBED_MODEL}"]
+    depends_on:
+      ollama:
+        condition: service_healthy
+    networks:
+      - llm-net
+
+  # 3. API gateway: LiteLLM
+  litellm:
+    image: ghcr.io/berriai/litellm:main-stable
+    container_name: litellm
+    restart: unless-stopped
+    ports:
+      - "4000:4000"
+    environment:
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/litellm
+      STORE_MODEL_IN_DB: "True"
+    volumes:
+      - ./litellm/config.yaml:/app/config.yaml:ro
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+    healthcheck:
+      test: ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://localhost:4000/health/liveliness')\" || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 30s
+    depends_on:
+      db:
+        condition: service_healthy
+      ollama-pull:
+        condition: service_completed_successfully
+    networks:
+      - llm-net
+
+  # 4. Web search: SearXNG
+  searxng:
+    image: searxng/searxng:latest
+    container_name: searxng
+    restart: unless-stopped
+    ports:
+      - "8081:8080"
+    environment:
+      SEARXNG_BASE_URL: http://localhost:8081/
+      SEARXNG_SECRET: ${SEARXNG_SECRET}
+    volumes:
+      - ./searxng/settings.yml:/etc/searxng/settings.yml:ro
+    networks:
+      - llm-net
+
+  # 5. Frontend: Open WebUI
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:main
+    container_name: open-webui
+    restart: unless-stopped
+    ports:
+      - "3000:8080"
+    environment:
+      WEBUI_SECRET_KEY: ${WEBUI_SECRET_KEY}
+      # LiteLLM acts as the OpenAI backend
+      OPENAI_API_BASE_URL: http://litellm:4000/v1
+      OPENAI_API_KEY: ${LITELLM_MASTER_KEY}
+      ENABLE_OLLAMA_API: "False"
+      # Web search via SearXNG
+      ENABLE_WEB_SEARCH: "True"
+      WEB_SEARCH_ENGINE: searxng
+      SEARXNG_QUERY_URL: http://searxng:8080/search?q=<query>
+      WEB_SEARCH_RESULT_COUNT: "3"
+      WEB_SEARCH_CONCURRENT_REQUESTS: "10"
+      BYPASS_WEB_SEARCH_WEB_LOADER: "True"
+      BYPASS_WEB_SEARCH_EMBEDDING_AND_RETRIEVAL: "True"
+    volumes:
+      - open-webui-data:/app/backend/data
+    depends_on:
+      litellm:
+        condition: service_healthy
+      searxng:
+        condition: service_started
+    networks:
+      - llm-net
+
+volumes:
+  db-data:
+  ollama-models:
+  open-webui-data:
+
+networks:
+  llm-net:
+    driver: bridge

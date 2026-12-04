@@ -1,0 +1,17 @@
+# Secrets
+.env
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Local data / documents you don't want public
+data/private/
+
+# Editors / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

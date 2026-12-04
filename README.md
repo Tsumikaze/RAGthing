@@ -1,4 +1,4 @@
-# ragthing: a local RAG system
+# local RAG system
 
 > Work in progress. A fully local Retrieval-Augmented Generation (RAG) stack built from scratch to learn how production LLM systems fit together.
 

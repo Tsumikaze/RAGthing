@@ -1,0 +1,7 @@
+openai>=1.40
+psycopg[binary]>=3.2
+pgvector>=0.3
+numpy>=1.26
+pypdf>=4.0
+python-dotenv>=1.0
+pytest>=8.0

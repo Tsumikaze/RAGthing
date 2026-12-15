@@ -18,3 +18,9 @@ model_list:
 
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY
+
+litellm_settings:
+  # Drop request parameters a backend doesn't support instead of failing.
+  # Needed for Ollama: the openai client asks for embeddings as
+  # encoding_format="base64", which Ollama rejects.
+  drop_params: true
